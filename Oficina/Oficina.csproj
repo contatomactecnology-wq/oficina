@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- SoAndroid=true compila apenas Android. Sem isso o restore do .NET
+		     percorre iOS, MacCatalyst e Windows e aborta pedindo workloads que
+		     nao estao instalados. Sem o parametro, mantem a lista completa
+		     (comportamento do Visual Studio no computador de trabalho). -->
+		<TargetFrameworks Condition="'$(SoAndroid)' == 'true'">net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="'$(SoAndroid)' != 'true'">net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="'$(SoAndroid)' != 'true' AND !$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="'$(SoAndroid)' != 'true' AND $([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+
+		<!-- CAUSA DA FALHA DE ABERTURA: em build Debug o .NET Android deixa
+		     EmbedAssembliesIntoApk = False, ou seja, as assemblies NAO entram no
+		     APK. Ele espera que o adb as empurre para files/.__override__/, o que
+		     so acontece quando se instala pelo Visual Studio. Instalando o APK
+		     direto no aparelho, o runtime aborta ao iniciar com
+		     "No assemblies found in ... __override__ ...".
+		     Com True o APK fica completo e sobe sozinho. -->
+		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+
+		<!-- As bibliotecas nativas em lib/<abi>/ precisam ficar SEM compressao
+		     dentro do APK. Se forem comprimidas o runtime aborta com
+		     "ALL entries in APK named lib/x86_64/ MUST be STORED". -->
+		<AndroidStoreUncompressedFileExtensions>.so</AndroidStoreUncompressedFileExtensions>
+
+		<!-- Em Debug, com as assemblies embutidas uma copia por arquitetura, o
+		     APK chegava a 264 MB. Guardando as assemblies num unico blob e
+		     tirando os simbolos de depuracao ele cai para cerca de 85 MB.
+		     O build de Release ja e enxuto e nao e afetado. -->
+		<AndroidUseAssemblyStore Condition="'$(Configuration)' == 'Debug'">true</AndroidUseAssemblyStore>
+		<DebugType Condition="'$(Configuration)' == 'Debug'">none</DebugType>
+		<DebugSymbols Condition="'$(Configuration)' == 'Debug'">false</DebugSymbols>
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>Oficina</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+
+		<RunAOTCompilation>false</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+
+		<!-- Display name -->
+		<ApplicationTitle>Oficina</ApplicationTitle>
+
+		<!-- App Identifier -->
+		<ApplicationId>com.mauricioapcastro.oficina</ApplicationId>
+
+		<!-- Versions -->
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0E1420" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0E1420" BaseSize="128,128" />
+		<MauiFont Include="Resources\Fonts\*" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+	</ItemGroup>
+
+</Project>

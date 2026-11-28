@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Oficina.Views.WebOficinaPage"
+             BackgroundColor="#0E1420">
+    <Grid>
+        <WebView x:Name="Web"
+                 HorizontalOptions="Fill"
+                 VerticalOptions="Fill"
+                 BackgroundColor="#0E1420" />
+        <ActivityIndicator x:Name="Loading"
+                           IsRunning="True"
+                           IsVisible="True"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           Color="#4FA8FF" />
+    </Grid>
+</ContentPage>

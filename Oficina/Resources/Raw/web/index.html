@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Controle de manutencao de placas: fotos, defeitos, solucoes e componentes usados.">
+  <meta name="theme-color" content="#0E1420">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <title>Oficina — Controle de Placas</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- ==================== TELA: BUSCA RÁPIDA (inicial) ==================== -->
+<section id="tela-busca" class="tela ativa">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </div>
+      <div>
+        <h1>Oficina</h1>
+        <p>Controle de placas</p>
+      </div>
+    </div>
+    <button class="btn-icon" id="btn-abrir-lista" title="Todas as placas" aria-label="Todas as placas">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </header>
+
+  <div class="busca-area">
+    <div class="campo-busca">
+      <svg class="busca-icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="input-busca" type="search" inputmode="search" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="Código, cliente, modelo, defeito..." aria-label="Buscar placa">
+    </div>
+    <p class="busca-dica">Digite o número da etiqueta colada na placa</p>
+  </div>
+
+  <div id="busca-resultados" class="lista-container"></div>
+  <div id="busca-vazia" class="vazio" hidden>
+    <p class="vazio-titulo">Nada encontrado</p>
+    <p class="vazio-sub">Tente outro código ou cadastre a placa.</p>
+    <button class="btn btn-primario" id="btn-busca-nova">Cadastrar esta placa</button>
+  </div>
+
+  <div class="rodape-lista">
+    <button class="btn btn-texto" id="btn-nova-placa-busca">+ Nova placa</button>
+    <span class="sep-rodape">•</span>
+    <button class="btn btn-texto" id="btn-exportar">Backup</button>
+    <span class="sep-rodape">•</span>
+    <button class="btn btn-texto" id="btn-importar">Restaurar</button>
+  </div>
+  <input type="file" id="input-importar" accept=".oficina,.json,application/json" hidden>
+</section>
+
+<!-- ==================== TELA: LISTA DE PLACAS ==================== -->
+<section id="tela-lista" class="tela">
+  <header class="topbar">
+    <button class="btn-icon" id="btn-lista-voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="breadcrumb">Todas as placas</div>
+    <span></span>
+  </header>
+  <div class="barra-filtros" id="barra-filtros"></div>
+  <div id="lista-container" class="lista-container"></div>
+  <button class="fab" id="btn-nova-placa" aria-label="Nova placa">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</section>
+
+<!-- ==================== TELA: DETALHE DA PLACA ==================== -->
+<section id="tela-placa" class="tela">
+  <header class="topbar">
+    <button class="btn-icon" id="btn-placa-voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="breadcrumb" id="placa-titulo">Placa</div>
+    <div class="acoes-topo">
+      <button class="btn btn-pequeno btn-secundario" id="btn-etiqueta">Etiqueta</button>
+      <button class="btn btn-pequeno btn-secundario" id="btn-editar-placa">Editar</button>
+    </div>
+  </header>
+
+  <div class="placa-corpo" id="placa-corpo"></div>
+
+  <div class="secao-titulo">
+    <h3>Histórico de reparos</h3>
+    <span class="contador" id="reparos-contador">0</span>
+  </div>
+  <div id="reparos-container" class="lista-container"></div>
+
+  <button class="fab" id="btn-novo-reparo" aria-label="Novo reparo">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</section>
+
+<!-- ==================== TELA: ETIQUETA ==================== -->
+<section id="tela-etiqueta" class="tela">
+  <header class="topbar">
+    <button class="btn-icon" id="btn-etiqueta-voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="breadcrumb">Etiqueta</div>
+    <span></span>
+  </header>
+  <div class="etiqueta-area" id="etiqueta-area"></div>
+</section>
+
+<!-- ==================== TELA: EDITAR PLACA ==================== -->
+<section id="tela-editar-placa" class="tela">
+  <header class="topbar">
+    <button class="btn-icon" id="btn-ep-voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="breadcrumb" id="ep-titulo">Nova placa</div>
+    <button class="btn btn-pequeno btn-primario" id="btn-ep-salvar">Salvar</button>
+  </header>
+  <div class="form" id="form-placa">
+    <div class="cartao">
+      <div class="campo">
+        <label for="ep-codigo">Código da etiqueta</label>
+        <input id="ep-codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="OS-0001">
+        <span class="ajuda">Número que você cola na placa para depois encontrar aqui.</span>
+      </div>
+      <div class="campo">
+        <label>Status</label>
+        <div class="chips" id="ep-status"></div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <h4>Cliente</h4>
+      <div class="campo">
+        <input id="ep-cliente" type="text" autocomplete="off" placeholder="Nome do cliente">
+      </div>
+      <div class="campo">
+        <input id="ep-contato" type="tel" autocomplete="off" placeholder="Telefone / contato">
+      </div>
+    </div>
+
+    <div class="cartao">
+      <h4>Aparelho</h4>
+      <div class="campo">
+        <label>Tipo</label>
+        <div class="chips" id="ep-tipo"></div>
+      </div>
+      <div class="campo-duplo">
+        <div class="campo">
+          <input id="ep-marca" type="text" autocomplete="off" placeholder="Marca">
+        </div>
+        <div class="campo">
+          <input id="ep-modelo" type="text" autocomplete="off" placeholder="Modelo">
+        </div>
+      </div>
+      <div class="campo-duplo">
+        <div class="campo">
+          <input id="ep-serie" type="text" autocomplete="off" spellcheck="false" placeholder="Nº de série">
+        </div>
+        <div class="campo">
+          <input id="ep-cor" type="text" autocomplete="off" placeholder="Cor">
+        </div>
+      </div>
+      <div class="campo">
+        <input id="ep-acessorios" type="text" autocomplete="off" placeholder="Acessórios recebidos (controle, fonte, suporte)">
+      </div>
+    </div>
+
+    <div class="cartao">
+      <h4>Observações de entrada</h4>
+      <div class="campo">
+        <textarea id="ep-obs" rows="4" placeholder="Como a placa chegou, avarias do aparelho, senha do menu, combinados..."></textarea>
+      </div>
+    </div>
+
+    <div class="acoes-fim">
+      <button class="btn btn-secundario btn-largo" id="btn-ep-cancelar">Cancelar</button>
+      <button class="btn btn-primario btn-largo" id="btn-ep-salvar2">Salvar placa</button>
+    </div>
+    <button class="btn btn-perigo btn-largo" id="btn-ep-excluir" hidden>Excluir placa</button>
+  </div>
+</section>
+
+<!-- ==================== TELA: EDITAR REPARO ==================== -->
+<section id="tela-editar-reparo" class="tela">
+  <header class="topbar">
+    <button class="btn-icon" id="btn-er-voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="breadcrumb" id="er-titulo">Novo reparo</div>
+    <button class="btn btn-pequeno btn-primario" id="btn-er-salvar">Salvar</button>
+  </header>
+  <div class="form" id="form-reparo">
+    <div class="cartao">
+      <div class="campo-duplo">
+        <div class="campo">
+          <label for="er-data">Data</label>
+          <input id="er-data" type="date">
+        </div>
+        <div class="campo">
+          <label>Status</label>
+          <div class="chips" id="er-status"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <h4>Defeito</h4>
+      <div class="campo">
+        <textarea id="er-defeito" rows="3" placeholder="O que o cliente relatou / o que está acontecendo"></textarea>
+      </div>
+      <div class="campo">
+        <label>Diagnóstico</label>
+        <textarea id="er-diagnostico" rows="3" placeholder="O que foi encontrado ao abrir a placa"></textarea>
+      </div>
+      <div class="campo">
+        <label>Solução</label>
+        <textarea id="er-solucao" rows="3" placeholder="O que foi feito para resolver"></textarea>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cabecalho">
+        <h4>Componentes usados</h4>
+        <button class="btn btn-pequeno btn-secundario" id="btn-add-componente">+ Adicionar</button>
+      </div>
+      <div id="er-componentes" class="lista-componentes"></div>
+      <p class="vazio-inline" id="er-componentes-vazio">Nenhum componente registrado.</p>
+    </div>
+
+    <div class="cartao">
+      <h4>Valores</h4>
+      <div class="campo-duplo">
+        <div class="campo">
+          <label for="er-pecas">Peças (R$)</label>
+          <input id="er-pecas" type="text" inputmode="decimal" placeholder="0,00">
+        </div>
+        <div class="campo">
+          <label for="er-maodeobra">Mão de obra (R$)</label>
+          <input id="er-maodeobra" type="text" inputmode="decimal" placeholder="0,00">
+        </div>
+      </div>
+      <div class="campo">
+        <label>Total</label>
+        <div class="total-display" id="er-total">R$ 0,00</div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <div class="cartao-cabecalho">
+        <h4>Fotos</h4>
+        <div class="botoes-foto">
+          <button class="btn btn-pequeno btn-primario" id="btn-foto-camera">Câmera</button>
+          <button class="btn btn-pequeno btn-secundario" id="btn-foto-galeria">Galeria</button>
+        </div>
+      </div>
+      <div id="er-fotos" class="grade-fotos"></div>
+      <p class="ajuda">Toque em uma foto para ampliar.</p>
+    </div>
+
+    <div class="cartao">
+      <h4>Observações</h4>
+      <div class="campo">
+        <textarea id="er-obs" rows="3" placeholder="Outras anotações deste reparo"></textarea>
+      </div>
+    </div>
+
+    <div class="acoes-fim">
+      <button class="btn btn-secundario btn-largo" id="btn-er-cancelar">Cancelar</button>
+      <button class="btn btn-primario btn-largo" id="btn-er-salvar2">Salvar reparo</button>
+    </div>
+    <button class="btn btn-perigo btn-largo" id="btn-er-excluir" hidden>Excluir reparo</button>
+  </div>
+</section>
+
+<input type="file" id="input-foto" accept="image/*" multiple hidden>
+
+<!-- ==================== MODAL / TOAST ==================== -->
+<div class="modal-overlay" id="modal-overlay" hidden>
+  <div class="modal">
+    <h2 id="modal-titulo"></h2>
+    <div id="modal-corpo"></div>
+    <div class="modal-acoes">
+      <button class="btn btn-secundario" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primario" id="modal-ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="visualizador" id="visualizador" hidden>
+  <img id="visualizador-img" alt="Foto ampliada">
+  <button class="btn-icon visualizador-fechar" id="visualizador-fechar" aria-label="Fechar">&times;</button>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/storage.js"></script>
+<script src="js/imagens.js"></script>
+<script src="js/modelo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
