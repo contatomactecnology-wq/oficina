@@ -38,8 +38,17 @@ Detalhes que importam na bancada:
 - acento é ignorado: `clinica` acha `Clínica`, `pecas` acha `Peças`.
 
 **Placa.** Cliente, aparelho (tipo/marca/modelo/série), acessórios
-recebidos e observações de entrada. O status acompanha o reparo mais
-recente (aberta → em andamento → aguardando peça → pronta → entregue).
+recebidos e observações de entrada. Status, na ordem da bancada:
+
+aberta → em análise → orçamento → aguardando aprovação → em andamento
+→ aguardando peça → revisão → pronta → entregue
+
+Ao salvar o reparo **mais recente**, a placa assume o status dele
+(reparo "aberto" deixa a placa "em andamento"). Editar um reparo antigo
+do histórico não mexe no status atual da placa.
+
+Pode haver duas placas com o mesmo código (o app avisa antes de
+salvar); a busca mostra as duas.
 
 **Reparo.** Data, defeito, diagnóstico, solução, componentes usados
 (com quantidade), valores e fotos. Tudo isso vira histórico: a mesma
@@ -55,14 +64,18 @@ IndexedDB em poucos reparos.
 
 **Backup.** Botão Backup na tela de busca gera um `.json` com tudo,
 fotos embutidas, e ele vai para `Download/Oficina`. Restaurar mescla:
-o que já existir com o mesmo código é preservado.
+primeiro mostra quantas placas, reparos e fotos vão entrar, e só grava
+depois do "Restaurar". O que já existe no aparelho fica como está, e a
+gravação é tudo ou nada (se falhar no meio, nada muda).
 
 ## Onde ficam os dados
 
-Tudo no aparelho, em IndexedDB — funciona sem internet. **Não há
-sincronização entre aparelhos ainda**: são dois celulares, os dados não
-se cruzam. Se usar só um aparelho e tirar backup de vez em quando,
-resolve.
+Tudo no aparelho, em IndexedDB — funciona sem internet. Com o
+**Google Drive** conectado (nuvem no topo da tela inicial), placas,
+reparos e fotos sincronizam entre os celulares e o site
+`https://mactecnology.com.br/os/`. Configuração e detalhes em
+[GOOGLE-DRIVE.md](../GOOGLE-DRIVE.md). O backup em `.json` continua
+disponível.
 
 ## Onde mexer
 
@@ -74,9 +87,12 @@ Oficina/
     js/storage.js                 IndexedDB + backup
     js/modelo.js                  tipos, códigos de etiqueta, moeda, data
     js/imagens.js                 compressão de foto
+    js/sync.js                    sincronização com o Google Drive
+    js/config-drive.js            ID do cliente Google (web)
     js/app.js                     telas, busca, formulários
   Platforms/Android/
-    OficinaWebView.cs             WebView: câmera, download, links
+    OficinaWebView.cs             WebView: câmera, download, links, ponte do Drive
+    GoogleDriveAuth.cs            login Google nativo (token do Drive)
     MainActivity.cs               devolve a foto escolhida ao input
   Views/WebOficinaPage.xaml.cs    aloja a web e o botão voltar
 build-oficina.ps1              script de build

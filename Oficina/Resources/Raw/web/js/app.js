@@ -26,7 +26,8 @@ const Estado = {
   placaAtualId: null,
   placaEmEdicao: null,
   reparoEmEdicao: null,
-  fotosOrfas: [],
+  fotosOrfas: [],      // fotos novas, ainda nao salvas em nenhum reparo
+  fotosRemovidas: [],  // fotos ja salvas que o usuario tirou; so somem ao salvar
   termoBusca: '',
   filtroLista: 'todas',
 };
@@ -41,64 +42,72 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2400);
 }
 
-function confirmar(titulo, texto, rotuloOk) {
+/* Um modal por vez. `recusarModal` fecha o que estiver aberto como
+   "Cancelar" e solta os ouvintes. Sem isso, fechar pelo voltar do
+   Android ou pelo Esc deixava a pergunta pendente com os ouvintes
+   presos, e o OK do modal seguinte aceitava as duas de uma vez
+   (ex.: um "Excluir placa?" esquecido era executado depois). */
+let recusarModal = null;
+
+function abrirModal(titulo, corpoHTML, rotuloOk, lerValor, valorRecusa) {
+  if (recusarModal) recusarModal();
   return new Promise(resolve => {
     $('modal-titulo').textContent = titulo;
-    $('modal-corpo').innerHTML = '<p>' + esc(texto) + '</p>';
+    $('modal-corpo').innerHTML = corpoHTML;
     const ok = $('modal-ok');
-    ok.textContent = rotuloOk || 'Confirmar';
+    const cancelar = $('modal-cancelar');
+    ok.textContent = rotuloOk;
 
     function fechar(valor) {
       $('modal-overlay').hidden = true;
       ok.removeEventListener('click', aceitar);
-      $('modal-cancelar').removeEventListener('click', recusar);
+      cancelar.removeEventListener('click', recusar);
+      recusarModal = null;
       resolve(valor);
     }
-    function aceitar() { fechar(true); }
-    function recusar() { fechar(false); }
+    function aceitar() { fechar(lerValor()); }
+    function recusar() { fechar(valorRecusa); }
 
+    recusarModal = recusar;
     ok.addEventListener('click', aceitar);
-    $('modal-cancelar').addEventListener('click', recusar);
+    cancelar.addEventListener('click', recusar);
     $('modal-overlay').hidden = false;
   });
+}
+
+function confirmar(titulo, texto, rotuloOk) {
+  return abrirModal(titulo, '<p>' + esc(texto) + '</p>', rotuloOk || 'Confirmar', () => true, false);
 }
 
 function perguntar(titulo, rotulo, valorInicial) {
-  return new Promise(resolve => {
-    $('modal-titulo').textContent = titulo;
-    $('modal-corpo').innerHTML =
-      '<p>' + esc(rotulo) + '</p><input id="modal-input" type="text" autocomplete="off">';
-    const campo = $('modal-input');
-    campo.value = valorInicial || '';
+  const promessa = abrirModal(titulo,
+    '<p>' + esc(rotulo) + '</p><input id="modal-input" type="text" autocomplete="off">',
+    'Salvar', () => $('modal-input').value.trim(), null);
+  const campo = $('modal-input');
+  campo.value = valorInicial || '';
+  campo.addEventListener('keydown', e => { if (e.key === 'Enter') $('modal-ok').click(); });
+  setTimeout(() => { campo.focus(); campo.select(); }, 60);
+  return promessa;
+}
 
-    const ok = $('modal-ok');
-    ok.textContent = 'Salvar';
-
-    function fechar(valor) {
-      $('modal-overlay').hidden = true;
-      ok.removeEventListener('click', aceitar);
-      $('modal-cancelar').removeEventListener('click', recusar);
-      resolve(valor);
-    }
-    function aceitar() { fechar(campo.value.trim()); }
-    function recusar() { fechar(null); }
-
-    ok.addEventListener('click', aceitar);
-    campo.addEventListener('keydown', e => { if (e.key === 'Enter') aceitar(); });
-    $('modal-cancelar').addEventListener('click', recusar);
-    $('modal-overlay').hidden = false;
-    setTimeout(() => { campo.focus(); campo.select(); }, 60);
-  });
+function modalAberto() {
+  return !$('modal-overlay').hidden;
 }
 
 /* ---------- navegacao ---------- */
-function irPara(nome, semEmpilhar) {
-  if (semEmpilhar) Estado.pilha = [nome];
+/* `pilha` e o historico de telas; o voltar desempilha.
+   irPara(nome)            empilha (ou volta ate `nome`, se ja estiver nela)
+   irPara(nome, [..])      troca a pilha inteira pela lista dada */
+function irPara(nome, pilhaNova) {
+  if (Array.isArray(pilhaNova)) Estado.pilha = pilhaNova.slice();
   else {
     const i = Estado.pilha.lastIndexOf(nome);
     Estado.pilha = i >= 0 ? Estado.pilha.slice(0, i + 1) : Estado.pilha.concat(nome);
   }
+  mostrarTela(nome);
+}
 
+function mostrarTela(nome) {
   ['busca', 'lista', 'placa', 'etiqueta', 'editar-placa', 'editar-reparo'].forEach(id => {
     tela('tela-' + id).classList.toggle('ativa', id === nome);
   });
@@ -109,18 +118,24 @@ function irPara(nome, semEmpilhar) {
   }
 }
 
+/* Desempilha sem perder o resto do historico e redesenha a tela de
+   destino, que pode ter mudado enquanto estava escondida. */
 function voltar() {
   if (Estado.pilha.length <= 1) return false;
   Estado.pilha.pop();
   const atual = Estado.pilha[Estado.pilha.length - 1];
-  irPara(atual, true);
+  mostrarTela(atual);
+  if (atual === 'busca') renderBusca();
+  else if (atual === 'lista') renderLista();
+  else if (atual === 'placa') renderPlaca(Estado.placaAtualId);
   return true;
 }
 
 /* Chamado pelo botao voltar do Android (WebOficinaPage). */
 window.__oficinaVoltar = function () {
-  if (!$('modal-overlay').hidden) {
-    $('modal-overlay').hidden = true;
+  if (modalAberto()) {
+    if (recusarModal) recusarModal();
+    else $('modal-overlay').hidden = true;
     return true;
   }
   if (!$('visualizador').hidden) {
@@ -129,8 +144,8 @@ window.__oficinaVoltar = function () {
   }
   // Confirmacao antes de fechar um formulario em edicao.
   if (Estado.pilha[Estado.pilha.length - 1] === 'editar-reparo' && Estado.reparoEmEdicao) {
-    confirmar('Descartar reparo?', 'As alterações não salvas serão perdidas.', 'Descartar').then(ok => {
-      if (ok) { descartarOrfas(); Estado.reparoEmEdicao = null; voltar(); }
+    confirmar('Descartar reparo?', 'As alterações não salvas serão perdidas.', 'Descartar').then(async ok => {
+      if (ok) { await descartarEdicaoReparo(); voltar(); }
     });
     return true;
   }
@@ -604,8 +619,8 @@ async function salvarPlaca() {
   const editando = Estado.placaEmEdicao;
   const existente = placaPorId(editando);
 
-  // O indice de codigo e unico: dois registros com o mesmo numero
-  // fariam a etiqueta buscar a placa errada.
+  // Duas placas com o mesmo numero confundem a busca pela etiqueta:
+  // avisa, mas deixa salvar (ex.: placa que voltou com etiqueta antiga).
   const outra = await Repositorio.placas.porCodigo(dados.codigo);
   if (outra && outra.id !== editando) {
     const seguir = await confirmar(
@@ -624,7 +639,14 @@ async function salvarPlaca() {
     })
     : novaPlaca(dados);
 
-  await Repositorio.placas.salvar(placa);
+  try {
+    await Repositorio.placas.salvar(placa);
+  } catch (e) {
+    console.error(e);
+    toast('Não foi possível salvar a placa.');
+    return;
+  }
+  if (!existente) await registrarCodigoUsado(placa.codigo);
   Estado.placaEmEdicao = null;
   await carregarTudo();
 
@@ -653,7 +675,7 @@ async function excluirPlaca(id) {
   await carregarTudo();
   Estado.placaEmEdicao = null;
   toast('Placa excluída.');
-  irPara('lista', true);
+  irPara('lista', ['busca', 'lista']);
   renderLista();
   renderBusca();
 }
@@ -671,11 +693,13 @@ async function abrirEditorReparo(placaId, reparoId) {
     if (!r) { toast('Reparo não encontrado.'); return; }
     Estado.reparoEmEdicao = JSON.parse(JSON.stringify(r));
     Estado.fotosOrfas = [];
+    Estado.fotosRemovidas = [];
     $('er-titulo').textContent = 'Editar reparo';
     $('btn-er-excluir').hidden = false;
   } else {
     Estado.reparoEmEdicao = novoReparo(placaId);
     Estado.fotosOrfas = [];
+    Estado.fotosRemovidas = [];
     $('er-titulo').textContent = 'Novo reparo';
     $('btn-er-excluir').hidden = true;
   }
@@ -752,12 +776,19 @@ async function adicionarFotos(lista) {
   }
 }
 
+/* Foto nova (ainda nao salva) sai do banco na hora. Foto que ja era do
+   reparo so e apagada quando o reparo for salvo: se o usuario cancelar a
+   edicao, ela continua la. */
 function removerFoto(id) {
   const r = Estado.reparoEmEdicao;
   if (!r) return;
   r.fotos = (r.fotos || []).filter(f => f.id !== id);
-  Estado.fotosOrfas = Estado.fotosOrfas.filter(x => x !== id);
-  apagarFoto(id);
+  if (Estado.fotosOrfas.indexOf(id) >= 0) {
+    Estado.fotosOrfas = Estado.fotosOrfas.filter(x => x !== id);
+    apagarFoto(id);
+  } else {
+    Estado.fotosRemovidas = Estado.fotosRemovidas.concat(id);
+  }
   renderFotos();
 }
 
@@ -766,6 +797,13 @@ async function descartarOrfas() {
     try { await apagarFoto(id); } catch (e) { }
   }
   Estado.fotosOrfas = [];
+}
+
+/* Sai do editor sem salvar: apaga as fotos novas e esquece as remocoes. */
+async function descartarEdicaoReparo() {
+  await descartarOrfas();
+  Estado.fotosRemovidas = [];
+  Estado.reparoEmEdicao = null;
 }
 
 function lerFormReparo() {
@@ -794,22 +832,32 @@ async function salvarReparo() {
     toast('Descreva o defeito ou anexe uma foto.');
     return;
   }
-  await Repositorio.reparos.salvar(r);
-  Estado.fotosOrfas = [];       // as fotos agora belongem ao reparo salvo
+  try {
+    await Repositorio.reparos.salvar(r);
+  } catch (e) {
+    console.error(e);
+    toast('Não foi possível salvar o reparo.');
+    return;
+  }
+  // As fotos novas agora pertencem ao reparo salvo; as removidas saem de vez.
+  for (const id of Estado.fotosRemovidas) {
+    try { await apagarFoto(id); } catch (e) { }
+  }
+  Estado.fotosOrfas = [];
+  Estado.fotosRemovidas = [];
   Estado.reparoEmEdicao = null;
   await carregarTudo();
 
-  // A placa reflete o reparo mais recente na lista de trabalho.
+  // A placa reflete o reparo mais recente. Editar um reparo antigo do
+  // historico nao mexe no status atual da placa.
   const p = placaPorId(r.placaId);
-  if (p) {
-    let destino = p.status;
-    if (p.status === 'entregue') destino = 'andamento';
-    else if (r.status === 'aguardando') destino = 'aguardando';
-    else if (r.status === 'pronto') destino = 'pronta';
-    else if (r.status === 'aberto') destino = 'andamento';
+  const maisRecente = reparosDaPlaca(r.placaId)[0];
+  if (p && maisRecente && maisRecente.id === r.id) {
+    const destino = PLACA_PELO_REPARO[r.status] || p.status;
     if (destino !== p.status) {
       p.status = destino;
       p.modificadoEm = new Date().toISOString();
+      p.entregueEm = destino === 'entregue' ? (p.entregueEm || new Date().toISOString()) : null;
       await Repositorio.placas.salvar(p);
       await carregarTudo();
     }
@@ -829,7 +877,7 @@ async function excluirReparo(id) {
 
   for (const f of (r.fotos || [])) await apagarFoto(f.id);
   await Repositorio.reparos.apagar(id);
-  Estado.reparoEmEdicao = null;
+  await descartarEdicaoReparo();
   await carregarTudo();
   toast('Reparo excluído.');
   voltarParaFicha(r.placaId);
@@ -865,18 +913,34 @@ async function exportarBackup() {
   }
 }
 
+/* Quantos codigos de etiqueta aparecem em mais de uma placa. */
+function codigosRepetidos() {
+  const vistos = new Map();
+  for (const p of Estado.placas) {
+    const c = normalizarCodigo(p.codigo);
+    if (c) vistos.set(c, (vistos.get(c) || 0) + 1);
+  }
+  let n = 0;
+  for (const qtd of vistos.values()) if (qtd > 1) n++;
+  return n;
+}
+
 async function importarBackup(arquivo) {
   if (!arquivo) return;
   const texto = await arquivo.text();
+  // A previa so conta; nada e gravado antes do "Restaurar".
   let previa;
-  try { previa = await Repositorio.importarTudo(texto, 'mesclar'); }
+  try { previa = await Repositorio.previaBackup(texto, 'mesclar'); }
   catch (e) { toast(e.message || 'Arquivo inválido.'); return; }
 
-  if (!previa.placas && !previa.reparos) { toast('Backup vazio.'); return; }
+  const { total, novos } = previa;
+  if (!total.placas && !total.reparos) { toast('Backup vazio.'); return; }
+  if (!novos.placas && !novos.reparos) { toast('Tudo deste backup já está no aparelho.'); return; }
 
   const ok = await confirmar('Restaurar backup?',
-    'O arquivo traz ' + previa.placas + ' placa(s), ' + previa.reparos +
-    ' reparo(s) e ' + previa.fotos + ' foto(s). O que já existir com o mesmo código será mantido.',
+    'O arquivo traz ' + total.placas + ' placa(s) e ' + total.reparos + ' reparo(s). ' +
+    'Vão entrar ' + novos.placas + ' placa(s), ' + novos.reparos + ' reparo(s) e ' +
+    novos.fotos + ' foto(s) novos. O que já existe no aparelho fica como está.',
     'Restaurar');
   if (!ok) return;
 
@@ -884,10 +948,99 @@ async function importarBackup(arquivo) {
     await Repositorio.importarTudo(texto, 'mesclar');
     await carregarTudo();
     renderBusca();
-    toast('Backup restaurado.');
+    const repetidos = codigosRepetidos();
+    toast(repetidos ? 'Backup restaurado. ' + repetidos + ' código(s) repetido(s): confira na busca.'
+      : 'Backup restaurado.');
   } catch (e) {
     console.error(e);
-    toast('Falha ao restaurar.');
+    toast('Falha ao restaurar. Nada foi alterado.');
+  }
+}
+
+/* ============================================================
+ * GOOGLE DRIVE
+ * ============================================================ */
+
+function textoDoDrive(e) {
+  const quando = e.ultimoOk ? ' (' + formatarDataHora(e.ultimoOk) + ')' : '';
+  const fila = e.pendentes ? ' ' + e.pendentes + ' alteração(ões) esperando para subir.' : '';
+  switch (e.fase) {
+    case 'sem_config': return ['Google Drive não configurado', 'Falta o ID do cliente Google neste app (veja GOOGLE-DRIVE.md).'];
+    case 'desligado': return ['Google Drive desconectado', 'Os dados estão só neste aparelho.'];
+    case 'conectado': return ['Google Drive conectado', 'Sincronizando em instantes.'];
+    case 'sincronizando': return ['Sincronizando...', 'Enviando e recebendo alterações.'];
+    case 'ok': return ['Sincronizado' + quando, 'Tudo em dia com o Google Drive.'];
+    case 'offline': return ['Sem internet', 'As alterações ficam guardadas e sobem quando a conexão voltar.' + fila];
+    case 'precisa_login': return ['Entrar de novo no Google', 'O acesso ao Drive expirou ou foi recusado. Toque para entrar.' + fila];
+    default: return ['Falha ao sincronizar', 'Vai tentar de novo sozinho.' + fila + (e.detalhe ? ' (' + e.detalhe.slice(0, 120) + ')' : '')];
+  }
+}
+
+function renderDrive(e) {
+  const b = $('btn-drive');
+  if (!b) return;
+  b.setAttribute('data-fase', e.fase);
+  const t = textoDoDrive(e);
+  b.title = t[0];
+  b.setAttribute('aria-label', 'Google Drive: ' + t[0]);
+}
+
+async function abrirDrive() {
+  const e = Sync.estado();
+
+  if (e.fase === 'sem_config') { toast('Google Drive ainda não configurado neste app.'); return; }
+
+  if (e.fase === 'desligado') {
+    const ok = await confirmar('Conectar ao Google Drive?',
+      'Entre com a conta Google da oficina. Placas, reparos e fotos vão para a pasta ' +
+      '"Oficina" no Drive e aparecem nos outros celulares e no computador conectados à mesma conta.',
+      'Conectar');
+    if (!ok) return;
+    toast('Abrindo o login do Google...');
+    const conectou = await Sync.conectar();
+    if (conectou) toast('Google Drive conectado.');
+    return;
+  }
+
+  // Login vencido: o toque ja e o clique que o Google exige para abrir a janela.
+  if (e.fase === 'precisa_login') {
+    await Sync.sincronizar();
+    return;
+  }
+
+  const t = textoDoDrive(e);
+  const corpo = '<p class="drive-status"><b>' + esc(t[0]) + '</b></p>' +
+    '<p class="drive-sub">' + esc(t[1]) + '</p>' +
+    '<button type="button" class="btn btn-perigo btn-pequeno drive-desconectar" id="btn-drive-sair">' +
+    'Desconectar este aparelho</button>';
+  const promessa = abrirModal('Google Drive', corpo, 'Sincronizar agora', () => 'sincronizar', null);
+  $('btn-drive-sair').addEventListener('click', async () => {
+    if (recusarModal) recusarModal();
+    const sair = await confirmar('Desconectar do Drive?',
+      'Este aparelho para de sincronizar. Nada é apagado: os dados continuam aqui e no Drive.',
+      'Desconectar');
+    if (!sair) return;
+    await Sync.desconectar();
+    toast('Google Drive desconectado.');
+  });
+  if (await promessa === 'sincronizar') {
+    toast('Sincronizando...');
+    await Sync.sincronizar();
+    const fim = Sync.estado();
+    toast(fim.fase === 'ok' ? 'Sincronizado.' : textoDoDrive(fim)[0]);
+  }
+}
+
+/* Chegou alteracao de outro aparelho: recarrega e redesenha a tela
+   aberta. Editores ficam como estao (o que o usuario digitou nao some). */
+async function aoReceberDoDrive() {
+  await carregarTudo();
+  const atual = Estado.pilha[Estado.pilha.length - 1];
+  if (atual === 'busca') renderBusca();
+  else if (atual === 'lista') renderLista();
+  else if (atual === 'placa') {
+    if (placaPorId(Estado.placaAtualId)) renderPlaca(Estado.placaAtualId);
+    else { toast('Esta placa foi excluída em outro aparelho.'); irPara('busca', ['busca']); renderBusca(); }
   }
 }
 
@@ -931,6 +1084,8 @@ function ligarEventos() {
       if (codigo) $('ep-codigo').value = codigo;
     });
   });
+  // Opcional: um index.html antigo em cache (sem o botao) nao pode travar o app.
+  if ($('btn-drive')) $('btn-drive').addEventListener('click', abrirDrive);
   $('btn-exportar').addEventListener('click', exportarBackup);
   $('btn-importar').addEventListener('click', () => $('input-importar').click());
   $('input-importar').addEventListener('change', ev => {
@@ -1052,7 +1207,7 @@ function ligarEventos() {
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') {
       if (!$('visualizador').hidden) return fecharVisualizador();
-      if (!$('modal-overlay').hidden) return void ($('modal-overlay').hidden = true);
+      if (modalAberto() && recusarModal) return void recusarModal();
     }
   });
 }
@@ -1062,9 +1217,8 @@ async function cancelarReparo() {
     const ok = await confirmar('Descartar reparo?',
     'As ' + Estado.fotosOrfas.length + ' foto(s) adicionadas serão apagadas.', 'Descartar');
     if (!ok) return;
-    await descartarOrfas();
   }
-  Estado.reparoEmEdicao = null;
+  await descartarEdicaoReparo();
   voltar();
 }
 
@@ -1078,8 +1232,7 @@ function abrirPlaca(id) {
    "voltar" do aparelho apontando para a busca. */
 function voltarParaFicha(placaId) {
   Estado.placaAtualId = placaId;
-  Estado.pilha = ['busca', 'placa'];
-  irPara('placa', true);
+  irPara('placa', ['busca', 'placa']);
   renderPlaca(placaId);
   renderBusca();
 }
@@ -1097,7 +1250,11 @@ function voltarParaFicha(placaId) {
     console.error(e);
     toast('Erro ao abrir o banco de dados.');
   }
-  irPara('busca', true);
+  irPara('busca', ['busca']);
   renderBusca();
   setTimeout(() => { try { $('input-busca').focus(); } catch (e) { } }, 250);
+
+  Sync.aoMudarEstado(renderDrive);
+  Sync.aoMudarDados(aoReceberDoDrive);
+  Sync.iniciar();
 })();

@@ -8,7 +8,8 @@
  * Serve quando a mesma web e aberta por http(s) (celular ou desktop).
  * ============================================================ */
 
-const CACHE = 'oficina-v1';
+// Mude a versao a cada publicacao: e o que faz o navegador trocar o casco antigo.
+const CACHE = 'oficina-v3';
 const CASCO = [
   './',
   './index.html',
@@ -16,6 +17,8 @@ const CASCO = [
   './js/storage.js',
   './js/imagens.js',
   './js/modelo.js',
+  './js/config-drive.js',
+  './js/sync.js',
   './js/app.js',
   './manifest.json',
   './icons/favicon.svg',
@@ -47,16 +50,17 @@ self.addEventListener('fetch', ev => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Rede primeiro, cache so sem internet. Servir do cache primeiro
+  // misturava versoes depois de uma publicacao (index.html antigo com
+  // app.js novo) e a tela quebrava.
   ev.respondWith(
-    caches.match(req).then(cacheado => {
-      const rede = fetch(req).then(res => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copia = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copia)).catch(() => { });
-        }
-        return res;
-      }).catch(() => cacheado);
-      return cacheado || rede;
-    })
+    fetch(req).then(res => {
+      if (res && res.status === 200 && res.type === 'basic') {
+        const copia = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copia)).catch(() => { });
+      }
+      return res;
+    // ignoreSearch: o index.html pede "app.js?v=3", o casco guarda "app.js".
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then(cacheado => cacheado || Response.error()))
   );
 });

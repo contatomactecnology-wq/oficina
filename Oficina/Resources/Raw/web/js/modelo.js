@@ -11,20 +11,43 @@
  *           criadoEm, modificadoEm }
  * ============================================================ */
 
+/* Ordem do fluxo de bancada. Os ids antigos (aberta, andamento,
+   aguardando, pronta, entregue) continuam valendo: registros e backups
+   ja gravados com eles abrem normalmente. */
 const STATUS_PLACA = [
   { id: 'aberta', nome: 'Aberta' },
+  { id: 'analise', nome: 'Em análise' },
+  { id: 'orcamento', nome: 'Orçamento' },
+  { id: 'aprovacao', nome: 'Aguardando aprovação' },
   { id: 'andamento', nome: 'Em andamento' },
-  { id: 'aguardando', nome: 'Aguardando peca' },
+  { id: 'aguardando', nome: 'Aguardando peça' },
+  { id: 'revisao', nome: 'Revisão' },
   { id: 'pronta', nome: 'Pronta' },
   { id: 'entregue', nome: 'Entregue' },
 ];
 
 const STATUS_REPARO = [
   { id: 'aberto', nome: 'Aberto' },
-  { id: 'aguardando', nome: 'Aguardando peca' },
+  { id: 'analise', nome: 'Em análise' },
+  { id: 'orcamento', nome: 'Orçamento' },
+  { id: 'aprovacao', nome: 'Aguardando aprovação' },
+  { id: 'aguardando', nome: 'Aguardando peça' },
+  { id: 'revisao', nome: 'Revisão' },
   { id: 'pronto', nome: 'Pronto' },
   { id: 'entregue', nome: 'Entregue' },
 ];
+
+/* Status que a placa assume quando o reparo mais recente muda. */
+const PLACA_PELO_REPARO = {
+  aberto: 'andamento',
+  analise: 'analise',
+  orcamento: 'orcamento',
+  aprovacao: 'aprovacao',
+  aguardando: 'aguardando',
+  revisao: 'revisao',
+  pronto: 'pronta',
+  entregue: 'entregue',
+};
 
 const TIPOS = ['TV', 'Monitor', 'Notebook', 'Display', 'Tablet', 'Audio', 'DVD/Player', 'Outro'];
 
@@ -132,14 +155,19 @@ async function salvarConfig(cfg) {
   try { localStorage.setItem(CONFIG_CHAVE, JSON.stringify(cfg)); } catch (e) { }
 }
 
+function regexDoPrefixo(prefixo) {
+  const alvo = normalizarCodigo(prefixo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('^' + alvo + '-(\\d+)$');
+}
+
 /* Proximo codigo livre do tipo "OS-0007".
    Olha as placas ja cadastradas para nao repetir numero mesmo se o
-   contador local for perdido ou restaurado de outro aparelho. */
+   contador local for perdido ou restaurado de outro aparelho.
+   So sugere: o contador anda em registrarCodigoUsado(), quando a placa
+   e salva. Abrir "Nova placa" e cancelar nao queima numero. */
 async function gerarProximoCodigo(placas) {
   const cfg = await carregarConfig();
-  const prefixo = normalizarCodigo(cfg.prefixo);
-  const alvo = prefixo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('^' + alvo + '-(\\d+)$');
+  const re = regexDoPrefixo(cfg.prefixo);
 
   let maior = 0;
   for (const p of placas || []) {
@@ -150,8 +178,15 @@ async function gerarProximoCodigo(placas) {
   }
 
   const n = Math.max(maior + 1, cfg.proximo);
-  await salvarConfig({ ...cfg, proximo: n + 1 });
-  return montarCodigo(prefixo, n, cfg.tam);
+  return montarCodigo(cfg.prefixo, n, cfg.tam);
+}
+
+async function registrarCodigoUsado(codigo) {
+  const cfg = await carregarConfig();
+  const m = regexDoPrefixo(cfg.prefixo).exec(normalizarCodigo(codigo));
+  if (!m) return;
+  const n = parseInt(m[1], 10);
+  if (isFinite(n) && n + 1 > cfg.proximo) await salvarConfig({ ...cfg, proximo: n + 1 });
 }
 
 function montarCodigo(prefixo, numero, tamanho) {

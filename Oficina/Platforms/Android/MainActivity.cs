@@ -15,6 +15,9 @@ namespace Oficina
             // Devolve o arquivo escolhido ao <input type=file> do WebView.
             if (requestCode == Platforms.Android.OficinaWebView.FileRequestCode)
                 Platforms.Android.OficinaWebView.EntregarArquivo(resultCode, data);
+            // Volta da tela de consentimento do Google (Drive).
+            else if (requestCode == Platforms.Android.GoogleDriveAuth.AuthRequestCode)
+                Platforms.Android.GoogleDriveAuth.EntregarResultado(this, resultCode, data);
         }
     }
 }

@@ -109,6 +109,28 @@ body { overflow: hidden; }
   color: var(--text);
 }
 .btn-icon:active { background: var(--surface-2); }
+
+/* Google Drive: nuvem com um ponto de status */
+.btn-drive { position: relative; margin-left: auto; }
+.drive-ponto {
+  position: absolute; right: 7px; bottom: 8px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--muted); border: 2px solid var(--bg, #0E1420);
+}
+.btn-drive[data-fase="desligado"] .drive-ponto,
+.btn-drive[data-fase="sem_config"] .drive-ponto { display: none; }
+.btn-drive[data-fase="desligado"],
+.btn-drive[data-fase="sem_config"] { opacity: .55; }
+.btn-drive[data-fase="ok"] .drive-ponto,
+.btn-drive[data-fase="conectado"] .drive-ponto { background: #38D9A9; }
+.btn-drive[data-fase="sincronizando"] .drive-ponto { background: #4FA8FF; animation: piscar 1s ease-in-out infinite; }
+.btn-drive[data-fase="offline"] .drive-ponto { background: #8FA0B5; }
+.btn-drive[data-fase="precisa_login"] .drive-ponto,
+.btn-drive[data-fase="erro"] .drive-ponto { background: #FFB870; }
+@keyframes piscar { 50% { opacity: .3; } }
+.drive-status { margin: 0 0 6px; }
+.drive-sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.drive-desconectar { margin-top: 4px; }
 .btn-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .fab {
@@ -195,6 +217,10 @@ mark { background: rgba(255,210,79,.28); color: #FFD24F; border-radius: 3px; pad
 .et-pronta   { background: rgba(56,217,169,.16);  color: #5FE0BC; }
 .et-pronto   { background: rgba(56,217,169,.16);  color: #5FE0BC; }
 .et-entregue { background: rgba(143,160,181,.16); color: var(--muted); }
+.et-analise  { background: rgba(64,200,224,.16);  color: #6FD6EA; }
+.et-orcamento{ background: rgba(255,214,90,.16);  color: #FFD86A; }
+.et-aprovacao{ background: rgba(255,120,150,.16); color: #FF9BB3; }
+.et-revisao  { background: rgba(150,220,90,.16);  color: #B4E67E; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .chip {
@@ -348,6 +374,9 @@ mark { background: rgba(255,210,79,.28); color: #FFD24F; border-radius: 3px; pad
 .etiqueta-dica { font-size: 15px; color: var(--muted); text-align: center; max-width: 340px; }
 
 /* ---------- vazio ---------- */
+/* `hidden` tem que vencer qualquer display (o .vazio abaixo e flex e
+   fazia o "Nada encontrado" aparecer sempre na tela inicial). */
+[hidden] { display: none !important; }
 .vazio { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 30px 24px; text-align: center; }
 .vazio-titulo { font-size: 17px; font-weight: 700; margin: 0; }
 .vazio-sub { font-size: 14px; color: var(--muted); margin: 0 0 10px; }

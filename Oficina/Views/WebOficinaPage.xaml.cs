@@ -22,7 +22,7 @@ public partial class WebOficinaPage : ContentPage
         _carregado = true;
         Web.Source = DeviceInfo.Platform == DevicePlatform.Android
             ? "file:///android_asset/web/index.html"
-            : "https://mauricioapcastro.github.io/oficina-web/";
+            : "https://mactecnology.com.br/os/";
     }
 
     private async void OnNavigated(object? sender, WebNavigatedEventArgs e)

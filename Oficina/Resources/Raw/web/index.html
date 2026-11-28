@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <title>Oficina — Controle de Placas</title>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=3">
 </head>
 <body>
 
@@ -26,6 +26,10 @@
         <p>Controle de placas</p>
       </div>
     </div>
+    <button class="btn-icon btn-drive" id="btn-drive" data-fase="desligado" title="Google Drive" aria-label="Google Drive">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.5 4.5 0 0 0 7 18z"/></svg>
+      <span class="drive-ponto" aria-hidden="true"></span>
+    </button>
     <button class="btn-icon" id="btn-abrir-lista" title="Todas as placas" aria-label="Todas as placas">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
@@ -298,9 +302,11 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="js/storage.js"></script>
-<script src="js/imagens.js"></script>
-<script src="js/modelo.js"></script>
-<script src="js/app.js"></script>
+<script src="js/storage.js?v=3"></script>
+<script src="js/imagens.js?v=3"></script>
+<script src="js/modelo.js?v=3"></script>
+<script src="js/config-drive.js?v=3"></script>
+<script src="js/sync.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

@@ -25,6 +25,12 @@ public static class OficinaWebView
         wv.Settings.DatabaseEnabled = true;
         wv.Settings.JavaScriptEnabled = true;
         wv.Settings.AllowFileAccess = true;
+        // A pagina roda em file:// (origem "null"). Sem isto o CORS barra as
+        // chamadas a API do Google Drive. So conteudo do proprio APK e
+        // carregado aqui; links externos vao para o navegador.
+#pragma warning disable CA1422 // obsoleto, mas e a unica chave para file://
+        wv.Settings.AllowUniversalAccessFromFileURLs = true;
+#pragma warning restore CA1422
         wv.Settings.MediaPlaybackRequiresUserGesture = false;
         // A pinça é 100% do app.js (ponto focal próprio): o zoom do browser
         // brigaria pelo mesmo gesto e descentrava os círculos.
@@ -32,7 +38,7 @@ public static class OficinaWebView
         wv.Settings.DisplayZoomControls = false;
 
         var ctx = handler.MauiContext?.Context ?? wv.Context;
-        wv.AddJavascriptInterface(new OficinaJsBridge(ctx!), "oficinaBridge");
+        wv.AddJavascriptInterface(new OficinaJsBridge(ctx!, wv), "oficinaBridge");
 
         var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
         wv.SetWebChromeClient(new OficinaWebChromeClient(activity));
@@ -137,8 +143,47 @@ public static class OficinaWebView
     private sealed class OficinaJsBridge : Java.Lang.Object
     {
         private readonly Context _ctx;
+        private readonly WeakReference<global::Android.Webkit.WebView> _web;
 
-        public OficinaJsBridge(Context ctx) => _ctx = ctx;
+        public OficinaJsBridge(Context ctx, global::Android.Webkit.WebView web)
+        {
+            _ctx = ctx;
+            _web = new WeakReference<global::Android.Webkit.WebView>(web);
+        }
+
+        /// <summary>
+        /// Pede um token do Google Drive. A resposta volta assincrona em
+        /// window.__oficinaGoogleToken(pedido, token, erro).
+        /// </summary>
+        [JavascriptInterface]
+        [Export("googleToken")]
+        public void GoogleToken(string pedido, bool interativo)
+        {
+            new Handler(Looper.MainLooper!).Post(() =>
+            {
+                var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+                if (activity == null) { ResponderToken(pedido, null, "sem_activity"); return; }
+                GoogleDriveAuth.ObterToken(activity, interativo, (token, erro) => ResponderToken(pedido, token, erro));
+            });
+        }
+
+        [JavascriptInterface]
+        [Export("googleLimparToken")]
+        public void GoogleLimparToken(string token) => GoogleDriveAuth.LimparToken(_ctx, token);
+
+        private void ResponderToken(string pedido, string? token, string? erro)
+        {
+            // Texto vira literal JS seguro (aspas, barras e quebras escapadas).
+            static string Js(string? v) => v == null
+                ? "null"
+                : System.Text.Json.JsonSerializer.Serialize(v);
+            var script = "window.__oficinaGoogleToken&&window.__oficinaGoogleToken(" +
+                Js(pedido) + "," + Js(token) + "," + Js(erro) + ")";
+            new Handler(Looper.MainLooper!).Post(() =>
+            {
+                try { if (_web.TryGetTarget(out var wv)) wv.EvaluateJavascript(script, null); } catch { }
+            });
+        }
 
         [JavascriptInterface]
         [Export("onDownload")]
